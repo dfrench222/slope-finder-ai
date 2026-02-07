@@ -1,0 +1,1825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f172a">
+<title>Slope Finder AI — Your AI Ski Guide</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+/* ═══════════════════════════════════════════════════════
+   SLOPE FINDER AI — Dark Alpine Theme
+   Safety-critical ski route app for Zermatt/Cervinia
+   ═══════════════════════════════════════════════════════ */
+
+:root {
+  --bg-primary: #0f172a;
+  --bg-secondary: #1e293b;
+  --bg-glass: rgba(15, 23, 42, 0.85);
+  --bg-glass-light: rgba(30, 41, 59, 0.9);
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --accent-green: #00FF88;
+  --accent-red: #FF3366;
+  --accent-blue: #38bdf8;
+  --accent-yellow: #fbbf24;
+  --accent-orange: #fb923c;
+  --piste-blue: #3b82f6;
+  --piste-red: #ef4444;
+  --piste-black: #1e1e1e;
+  --border: rgba(148, 163, 184, 0.2);
+  --shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ── Header Bar ─────────────────────────────── */
+#header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  background: var(--bg-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+}
+
+#header .logo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+#header .logo svg { width: 34px; height: 34px; }
+
+#header .app-name {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+}
+
+#header .tagline {
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  display: none;
+}
+
+@media (min-width: 400px) {
+  #header .tagline { display: block; }
+}
+
+#header .header-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+}
+
+.btn-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 16px;
+  transition: background 0.15s;
+}
+
+.btn-icon:active { background: rgba(56, 189, 248, 0.2); }
+
+.btn-icon.active {
+  background: rgba(0, 255, 136, 0.15);
+  border-color: var(--accent-green);
+  color: var(--accent-green);
+}
+
+/* ── Map Container ──────────────────────────── */
+#map {
+  position: fixed;
+  top: 52px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+}
+
+/* ── Route Selector Tabs ────────────────────── */
+#route-tabs {
+  position: fixed;
+  top: 60px;
+  left: 8px;
+  right: 8px;
+  z-index: 800;
+  display: flex;
+  gap: 6px;
+}
+
+.route-tab {
+  flex: 1;
+  padding: 10px 8px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border);
+  background: var(--bg-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.route-tab.active-green {
+  border-color: var(--accent-green);
+  color: var(--accent-green);
+  background: rgba(0, 255, 136, 0.1);
+}
+
+.route-tab.active-red {
+  border-color: var(--accent-red);
+  color: var(--accent-red);
+  background: rgba(255, 51, 102, 0.1);
+}
+
+.route-tab .tab-icon { font-size: 16px; }
+
+/* ── Emergency Bar ──────────────────────────── */
+#emergency-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 900;
+  background: var(--bg-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid var(--border);
+  padding: 6px 8px;
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.emergency-btn {
+  flex: 1;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  border: none;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-decoration: none;
+  color: white;
+}
+
+.emergency-btn.sos { background: #dc2626; }
+.emergency-btn.swiss { background: #b91c1c; }
+.emergency-btn.italy { background: #9f1239; }
+.emergency-btn.info { background: var(--bg-secondary); border: 1px solid var(--border); color: var(--text-primary); }
+
+/* ── Last Lift Timer ────────────────────────── */
+#lift-timer {
+  position: fixed;
+  bottom: 62px;
+  left: 8px;
+  z-index: 800;
+  background: var(--bg-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  font-size: 12px;
+  max-width: 220px;
+}
+
+#lift-timer .timer-label {
+  color: var(--accent-yellow);
+  font-weight: 700;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 2px;
+}
+
+#lift-timer .timer-value {
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+#lift-timer .timer-note {
+  color: var(--text-muted);
+  font-size: 10px;
+  margin-top: 2px;
+}
+
+#lift-timer.urgent .timer-value { color: var(--accent-red); }
+#lift-timer.urgent { border-color: var(--accent-red); animation: pulse-border 1.5s infinite; }
+
+@keyframes pulse-border {
+  0%, 100% { border-color: var(--accent-red); }
+  50% { border-color: rgba(255, 51, 102, 0.3); }
+}
+
+/* ── Step Panel (Slide-up) ──────────────────── */
+#step-panel {
+  position: fixed;
+  bottom: 56px;
+  left: 0;
+  right: 0;
+  z-index: 850;
+  background: var(--bg-glass-light);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border);
+  border-radius: 16px 16px 0 0;
+  max-height: 50vh;
+  overflow-y: auto;
+  transform: translateY(100%);
+  transition: transform 0.3s ease;
+  -webkit-overflow-scrolling: touch;
+}
+
+#step-panel.open { transform: translateY(0); }
+
+#step-panel .panel-handle {
+  width: 36px;
+  height: 4px;
+  background: var(--text-muted);
+  border-radius: 2px;
+  margin: 10px auto 6px;
+}
+
+#step-panel .panel-header {
+  padding: 4px 16px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  background: var(--bg-glass-light);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  z-index: 2;
+}
+
+#step-panel .panel-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+#step-panel .panel-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.step-list { padding: 8px 12px 16px; }
+
+.step-item {
+  display: flex;
+  gap: 10px;
+  padding: 10px 4px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.step-item:last-child { border-bottom: none; }
+
+.step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+  color: white;
+}
+
+.step-body { flex: 1; min-width: 0; }
+
+.step-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.step-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.badge-blue { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
+.badge-red { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+.badge-black { background: rgba(255,255,255,0.1); color: #e2e8f0; }
+.badge-lift { background: rgba(251, 191, 36, 0.2); color: #fbbf24; }
+.badge-walk { background: rgba(148, 163, 184, 0.2); color: #94a3b8; }
+.badge-lunch { background: rgba(251, 146, 60, 0.2); color: #fb923c; }
+
+.step-warning {
+  margin-top: 4px;
+  padding: 4px 8px;
+  background: rgba(251, 191, 36, 0.1);
+  border-left: 3px solid var(--accent-yellow);
+  border-radius: 0 4px 4px 0;
+  font-size: 11px;
+  color: var(--accent-yellow);
+}
+
+/* ── GPS Tracking Indicator ─────────────────── */
+#gps-info {
+  position: fixed;
+  top: 60px;
+  right: 8px;
+  z-index: 800;
+  background: var(--bg-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  font-size: 11px;
+  display: none;
+  min-width: 120px;
+}
+
+#gps-info.visible { display: block; }
+
+#gps-info .gps-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-green);
+  animation: gps-pulse 1.5s infinite;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+@keyframes gps-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(1.3); }
+}
+
+#gps-info .gps-alt { font-weight: 700; font-size: 14px; display: block; margin-top: 2px; }
+#gps-info .gps-speed { color: var(--text-muted); display: block; }
+
+/* ── Warnings Panel ─────────────────────────── */
+#warnings-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 2000;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+#warnings-overlay.visible { display: flex; }
+
+#warnings-box {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  max-width: 420px;
+  width: 100%;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+#warnings-box h2 {
+  font-size: 18px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.warning-item {
+  padding: 12px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-sm);
+  background: rgba(251, 191, 36, 0.08);
+  border-left: 3px solid var(--accent-yellow);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.warning-item .warn-title { color: var(--accent-yellow); font-weight: 700; }
+
+#warnings-box .btn-dismiss {
+  width: 100%;
+  min-height: 48px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--accent-green);
+  color: var(--bg-primary);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-top: 12px;
+}
+
+/* ── Elevation Profile ──────────────────────── */
+#elevation-bar {
+  position: fixed;
+  bottom: 56px;
+  right: 8px;
+  z-index: 800;
+  background: var(--bg-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+  display: none;
+  width: 140px;
+}
+
+#elevation-bar.visible { display: block; }
+
+#elevation-bar canvas {
+  width: 100%;
+  height: 80px;
+}
+
+#elevation-bar .elev-label {
+  font-size: 9px;
+  color: var(--text-muted);
+  text-align: center;
+  margin-top: 2px;
+}
+
+/* ── Playback Controls ──────────────────────── */
+#playback-controls {
+  position: fixed;
+  top: 108px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 800;
+  background: var(--bg-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px 12px;
+  display: none;
+  align-items: center;
+  gap: 8px;
+}
+
+#playback-controls.visible { display: flex; }
+
+#playback-controls button {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#playback-controls .playback-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+  min-width: 80px;
+  text-align: center;
+}
+
+/* ── Leaflet Overrides ──────────────────────── */
+.leaflet-control-zoom { margin-top: 110px !important; }
+.leaflet-popup-content-wrapper {
+  background: var(--bg-secondary) !important;
+  color: var(--text-primary) !important;
+  border-radius: var(--radius-sm) !important;
+  box-shadow: var(--shadow) !important;
+}
+.leaflet-popup-tip { background: var(--bg-secondary) !important; }
+.leaflet-popup-content { margin: 10px 14px !important; font-size: 13px; line-height: 1.4; }
+
+/* Pulsing GPS marker */
+.gps-marker {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent-blue);
+  border: 3px solid white;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.6);
+  animation: gps-marker-pulse 2s infinite;
+}
+
+@keyframes gps-marker-pulse {
+  0%, 100% { box-shadow: 0 0 12px rgba(56, 189, 248, 0.6); }
+  50% { box-shadow: 0 0 24px rgba(56, 189, 248, 0.9); }
+}
+
+/* ── Custom Waypoint Markers ────────────────── */
+.waypoint-marker {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: white;
+  border: 2px solid white;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--text-muted); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════
+     HEADER BAR
+     ═══════════════════════════════════════════ -->
+<div id="header">
+  <div class="logo">
+    <!-- Bella the Swiss Cow Mascot SVG -->
+    <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="50" cy="50" r="48" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+      <polygon points="10,78 35,40 42,52 50,35 58,52 65,40 90,78" fill="#334155"/>
+      <polygon points="42,52 50,35 58,52" fill="#475569"/>
+      <polygon points="48,38 50,35 52,38" fill="white"/>
+      <ellipse cx="50" cy="72" rx="18" ry="10" fill="white"/>
+      <ellipse cx="44" cy="70" rx="5" ry="4" fill="#1e1e1e"/>
+      <ellipse cx="56" cy="74" rx="4" ry="3" fill="#1e1e1e"/>
+      <circle cx="50" cy="60" r="8" fill="white"/>
+      <rect x="42" y="56" width="16" height="6" rx="3" fill="#38bdf8" opacity="0.9"/>
+      <rect x="43" y="57" width="6" height="4" rx="2" fill="#0ea5e9"/>
+      <rect x="51" y="57" width="6" height="4" rx="2" fill="#0ea5e9"/>
+      <line x1="49" y1="59" x2="51" y2="59" stroke="#38bdf8" stroke-width="1"/>
+      <path d="M42,59 Q38,58 37,56" stroke="#38bdf8" stroke-width="1.5" fill="none"/>
+      <path d="M58,59 Q62,58 63,56" stroke="#38bdf8" stroke-width="1.5" fill="none"/>
+      <path d="M42,58 Q42,50 50,48 Q58,50 58,58" fill="#ef4444" opacity="0.85"/>
+      <ellipse cx="40" cy="55" rx="3" ry="2" fill="#fcd34d" transform="rotate(-20,40,55)"/>
+      <ellipse cx="60" cy="55" rx="3" ry="2" fill="#fcd34d" transform="rotate(20,60,55)"/>
+      <ellipse cx="50" cy="64" rx="4" ry="2.5" fill="#fcd34d"/>
+      <circle cx="48.5" cy="64" r="0.8" fill="#1e1e1e"/>
+      <circle cx="51.5" cy="64" r="0.8" fill="#1e1e1e"/>
+      <line x1="32" y1="80" x2="44" y2="76" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+      <line x1="56" y1="76" x2="68" y2="80" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="30" cy="81" r="1.5" fill="white" opacity="0.6"/>
+      <circle cx="33" cy="82" r="1" fill="white" opacity="0.4"/>
+      <circle cx="70" cy="81" r="1.5" fill="white" opacity="0.6"/>
+      <circle cx="67" cy="82" r="1" fill="white" opacity="0.4"/>
+    </svg>
+    <div>
+      <div class="app-name">Slope Finder AI</div>
+      <div class="tagline">Your AI ski guide</div>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="btn-icon" id="btn-gps" title="Start GPS Tracking" onclick="toggleGPS()">📍</button>
+    <button class="btn-icon" id="btn-steps" title="Route Steps" onclick="toggleStepPanel()">📋</button>
+    <button class="btn-icon" id="btn-play" title="Preview Route" onclick="togglePlayback()">▶️</button>
+    <button class="btn-icon" id="btn-warn" title="Safety Warnings" onclick="showWarnings()">⚠️</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     ROUTE SELECTOR TABS
+     ═══════════════════════════════════════════ -->
+<div id="route-tabs">
+  <button class="route-tab active-green" id="tab-gran-sometta" onclick="selectRoute('gran-sometta-lunch')">
+    <span class="tab-icon">🍝</span> Gran Sometta Lunch
+  </button>
+  <button class="route-tab" id="tab-longest-run" onclick="selectRoute('longest-run')">
+    <span class="tab-icon">🏔️</span> Longest Run (22km)
+  </button>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     MAP
+     ═══════════════════════════════════════════ -->
+<div id="map"></div>
+
+<!-- ═══════════════════════════════════════════
+     LAST LIFT TIMER
+     ═══════════════════════════════════════════ -->
+<div id="lift-timer">
+  <div class="timer-label">⏱ Last Lift Deadline</div>
+  <div class="timer-value" id="timer-display">--:--:--</div>
+  <div class="timer-note">Leave Cervinia by 2:00 PM CET</div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     GPS INFO PANEL
+     ═══════════════════════════════════════════ -->
+<div id="gps-info">
+  <span class="gps-dot"></span> GPS Active
+  <span class="gps-alt" id="gps-altitude">-- m</span>
+  <span class="gps-speed" id="gps-speed">-- km/h</span>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     ELEVATION PROFILE
+     ═══════════════════════════════════════════ -->
+<div id="elevation-bar">
+  <canvas id="elevation-canvas" width="124" height="80"></canvas>
+  <div class="elev-label">Elevation Profile</div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     PLAYBACK CONTROLS
+     ═══════════════════════════════════════════ -->
+<div id="playback-controls">
+  <button id="playback-prev" onclick="playbackStep(-1)">⏮</button>
+  <button id="playback-toggle" onclick="togglePlayPause()">⏸</button>
+  <button id="playback-next" onclick="playbackStep(1)">⏭</button>
+  <div class="playback-label" id="playback-label">Step 1 / 18</div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     STEP-BY-STEP PANEL
+     ═══════════════════════════════════════════ -->
+<div id="step-panel">
+  <div class="panel-handle"></div>
+  <div class="panel-header">
+    <span class="panel-title" id="panel-title">Route Steps</span>
+    <button class="panel-close" onclick="toggleStepPanel()">✕</button>
+  </div>
+  <div class="step-list" id="step-list"></div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     WARNINGS OVERLAY
+     ═══════════════════════════════════════════ -->
+<div id="warnings-overlay">
+  <div id="warnings-box">
+    <h2>⚠️ Safety Warnings</h2>
+    <div id="warnings-content"></div>
+    <button class="btn-dismiss" onclick="dismissWarnings()">I Understand — Let's Ski!</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     EMERGENCY BAR
+     ═══════════════════════════════════════════ -->
+<div id="emergency-bar">
+  <a href="tel:112" class="emergency-btn sos">🆘 112</a>
+  <a href="tel:1414" class="emergency-btn swiss">🇨🇭 1414</a>
+  <a href="tel:118" class="emergency-btn italy">🇮🇹 118</a>
+  <a href="https://www.matterhornparadise.ch/en/information/lifts-and-pistes" target="_blank" class="emergency-btn info">🏔️ Lifts</a>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════
+   SLOPE FINDER AI — Application Logic
+   All route data is in ROUTES object below.
+   To add a new route: add a new key to ROUTES with the same structure.
+   ═══════════════════════════════════════════════════════════ */
+
+// ── Route Data (JSON-driven, extensible) ───────────────────
+const ROUTES = {
+  "gran-sometta-lunch": {
+    id: "gran-sometta-lunch",
+    name: "Gran Sometta Lunch",
+    date: "2026-02-08",
+    color: "#00FF88",
+    glowColor: "rgba(0, 255, 136, 0.4)",
+    icon: "\u{1F35D}",
+    totalTime: "~6-7 hours",
+    totalDistance: "~25km (skiing segments)",
+    steps: [
+      {
+        num: 1,
+        title: "Firefly Hotel \u2192 Matterhorn Express",
+        from: "Firefly Hotel",
+        to: "Matterhorn Express",
+        type: "walk",
+        difficulty: null,
+        piste: null,
+        time: "3 min",
+        elevFrom: 1640, elevTo: 1640,
+        lat: 46.0200, lng: 7.7480,
+        latEnd: 46.0190, lngEnd: 7.7480,
+        note: "Walk south on Schluhmattstrasse. 8:15 AM departure."
+      },
+      {
+        num: 2,
+        title: "Zermatt \u2192 Furi",
+        from: "Zermatt",
+        to: "Furi",
+        type: "lift",
+        difficulty: null,
+        piste: null,
+        time: "5 min",
+        elevFrom: 1640, elevTo: 1867,
+        lat: 46.0190, lng: 7.7480,
+        latEnd: 46.0050, lngEnd: 7.7440,
+        note: "Matterhorn Express gondola. First cabin at 8:30 AM."
+      },
+      {
+        num: 3,
+        title: "Furi \u2192 Schwarzsee",
+        from: "Furi",
+        to: "Schwarzsee",
+        type: "lift",
+        difficulty: null,
+        piste: null,
+        time: "8 min",
+        elevFrom: 1867, elevTo: 2583,
+        lat: 46.0050, lng: 7.7440,
+        latEnd: 45.9830, lngEnd: 7.7310,
+        note: "Gondola continues. Views of Matterhorn open up."
+      },
+      {
+        num: 4,
+        title: "Schwarzsee \u2192 Trockener Steg",
+        from: "Schwarzsee",
+        to: "Trockener Steg",
+        type: "lift",
+        difficulty: null,
+        piste: null,
+        time: "8 min",
+        elevFrom: 2583, elevTo: 2939,
+        lat: 45.9830, lng: 7.7310,
+        latEnd: 45.9670, lngEnd: 7.7260,
+        note: "Gondola continues. Treeline behind you now."
+      },
+      {
+        num: 5,
+        title: "Trockener Steg \u2192 Klein Matterhorn",
+        from: "Trockener Steg",
+        to: "Klein Matterhorn",
+        type: "lift",
+        difficulty: null,
+        piste: null,
+        time: "11 min",
+        elevFrom: 2939, elevTo: 3883,
+        lat: 45.9670, lng: 7.7260,
+        latEnd: 45.9384, lngEnd: 7.7299,
+        note: "Glacier Ride gondola. Highest ski lift in Europe. 3,883m summit!"
+      },
+      {
+        num: 6,
+        title: "Klein Matterhorn \u2192 Theodul Glacier",
+        from: "Klein Matterhorn",
+        to: "Theodul Glacier",
+        type: "ski",
+        difficulty: "blue",
+        piste: "71/75",
+        time: "10 min",
+        elevFrom: 3883, elevTo: 3550,
+        lat: 45.9384, lng: 7.7299,
+        latEnd: 45.9370, lngEnd: 7.7200,
+        note: "Wide open glacier. Easy warm-up run. Stay on marked piste."
+      },
+      {
+        num: 7,
+        title: "Theodul Glacier \u2192 Testa Grigia",
+        from: "Theodul Glacier",
+        to: "Testa Grigia / Plateau Rosa",
+        type: "ski",
+        difficulty: "blue-red",
+        piste: "83/84",
+        time: "10 min",
+        elevFrom: 3550, elevTo: 3480,
+        lat: 45.9370, lng: 7.7200,
+        latEnd: 45.9350, lngEnd: 7.7074,
+        note: "Cross into Italy here! Swiss-Italian border at Theodulpass."
+      },
+      {
+        num: 8,
+        title: "Testa Grigia \u2192 Gran Sometta",
+        from: "Testa Grigia",
+        to: "Gran Sometta",
+        type: "ski",
+        difficulty: "red",
+        piste: "7 (Ventina)",
+        time: "30-40 min",
+        elevFrom: 3480, elevTo: 2830,
+        lat: 45.9350, lng: 7.7074,
+        latEnd: 45.9340, lngEnd: 7.6580,
+        note: "Piste 7 \u2014 Ventina. RED run. Wide where steep. Natasha: take your time, no rush.",
+        natashaWarning: "RED piste \u2014 steep pitches but wide. Snowplow if needed. Group stays together."
+      },
+      {
+        num: 9,
+        title: "LUNCH at Gran Sometta",
+        from: "Gran Sometta",
+        to: "Gran Sometta",
+        type: "lunch",
+        difficulty: null,
+        piste: null,
+        time: "60-90 min",
+        elevFrom: 2830, elevTo: 2830,
+        lat: 45.9340, lng: 7.6580,
+        latEnd: 45.9340, lngEnd: 7.6580,
+        note: "Mountain restaurant at 2,830m. Italian food with Matterhorn views! Aim for 10:15 AM arrival."
+      },
+      {
+        num: 10,
+        title: "Gran Sometta \u2192 Plan Maison",
+        from: "Gran Sometta",
+        to: "Plan Maison",
+        type: "ski",
+        difficulty: "red",
+        piste: "7",
+        time: "20 min",
+        elevFrom: 2830, elevTo: 2550,
+        lat: 45.9340, lng: 7.6580,
+        latEnd: 45.9300, lngEnd: 7.6300,
+        note: "Continue Piste 7 down. Mellows out here. Enjoy the views."
+      },
+      {
+        num: 11,
+        title: "Plan Maison \u2192 Cervinia",
+        from: "Plan Maison",
+        to: "Cervinia",
+        type: "ski",
+        difficulty: "blue-red",
+        piste: "4/5",
+        time: "15 min",
+        elevFrom: 2550, elevTo: 2050,
+        lat: 45.9300, lng: 7.6300,
+        latEnd: 45.9356, lngEnd: 7.6304,
+        note: "Cruise down into Cervinia village. Mix of blue and red sections."
+      },
+      {
+        num: 12,
+        title: "Cervinia \u2192 Plan Maison (Lift)",
+        from: "Cervinia",
+        to: "Plan Maison",
+        type: "lift",
+        difficulty: null,
+        piste: null,
+        time: "10 min",
+        elevFrom: 2050, elevTo: 2550,
+        lat: 45.9356, lng: 7.6304,
+        latEnd: 45.9300, lngEnd: 7.6300,
+        note: "Begin return to Switzerland. Take gondola from Cervinia town."
+      },
+      {
+        num: 13,
+        title: "Plan Maison \u2192 Cime Bianche Laghi",
+        from: "Plan Maison",
+        to: "Cime Bianche Laghi",
+        type: "lift",
+        difficulty: null,
+        piste: null,
+        time: "10 min",
+        elevFrom: 2550, elevTo: 2814,
+        lat: 45.9300, lng: 7.6300,
+        latEnd: 45.9380, lngEnd: 7.6750,
+        note: "Second lift going back up. Last lift ~3:50 PM!"
+      },
+      {
+        num: 14,
+        title: "Cime Bianche Laghi \u2192 Plateau Rosa",
+        from: "Cime Bianche Laghi",
+        to: "Plateau Rosa",
+        type: "lift",
+        difficulty: null,
+        piste: null,
+        time: "8 min",
+        elevFrom: 2814, elevTo: 3480,
+        lat: 45.9380, lng: 7.6750,
+        latEnd: 45.9350, lngEnd: 7.7074,
+        note: "Cable car to Plateau Rosa. Last lift ~4:10 PM!"
+      },
+      {
+        num: 15,
+        title: "Plateau Rosa \u2192 Trockener Steg",
+        from: "Plateau Rosa",
+        to: "Trockener Steg",
+        type: "ski",
+        difficulty: "blue-red",
+        piste: "83/71",
+        time: "20 min",
+        elevFrom: 3480, elevTo: 2939,
+        lat: 45.9350, lng: 7.7074,
+        latEnd: 45.9670, lngEnd: 7.7260,
+        note: "Cross back into Switzerland! Follow piste signs to Trockener Steg."
+      },
+      {
+        num: 16,
+        title: "Trockener Steg \u2192 Furi",
+        from: "Trockener Steg",
+        to: "Furi",
+        type: "ski",
+        difficulty: "red",
+        piste: "62/63/64",
+        time: "25 min",
+        elevFrom: 2939, elevTo: 1867,
+        lat: 45.9670, lng: 7.7260,
+        latEnd: 46.0050, lngEnd: 7.7440,
+        note: "Challenging reds back to Furi. Option: ride gondola down instead.",
+        natashaWarning: "Challenging RED runs. If tired, take the gondola from Trockener Steg to Furi."
+      },
+      {
+        num: 17,
+        title: "Furi \u2192 Zermatt",
+        from: "Furi",
+        to: "Zermatt",
+        type: "ski",
+        difficulty: "blue-red",
+        piste: "50",
+        time: "10 min",
+        elevFrom: 1867, elevTo: 1640,
+        lat: 46.0050, lng: 7.7440,
+        latEnd: 46.0190, lngEnd: 7.7480,
+        note: "Last run into Zermatt or take gondola if legs are done."
+      },
+      {
+        num: 18,
+        title: "Matterhorn Express \u2192 Firefly Hotel",
+        from: "Matterhorn Express",
+        to: "Firefly Hotel",
+        type: "walk",
+        difficulty: null,
+        piste: null,
+        time: "3 min",
+        elevFrom: 1640, elevTo: 1640,
+        lat: 46.0190, lng: 7.7480,
+        latEnd: 46.0200, lngEnd: 7.7480,
+        note: "Walk back to hotel. You did it!"
+      }
+    ],
+    warnings: [
+      {
+        level: "critical",
+        title: "Alpine Crossing Closure",
+        text: "The Glacier Ride II cable car (Klein Matterhorn \u2192 Testa Grigia) is closed Jan 7 \u2013 Feb 27, 2026 for maintenance. The traditional ski route over the Theodul Glacier remains OPEN. Confirm with hotel concierge or matterhornparadise.ch morning of."
+      },
+      {
+        level: "critical",
+        title: "Last Lift Back from Italy",
+        text: "Plan Maison \u2192 Cime Bianche Laghi: Last ~3:50 PM. Cime Bianche \u2192 Plateau Rosa: Last ~4:10 PM. HARD DEADLINE: Begin return from Cervinia by 2:00 PM to catch all 3 lifts with buffer."
+      },
+      {
+        level: "warning",
+        title: "Natasha Safety \u2014 Piste 7 (Ventina)",
+        text: "Piste 7 is a RED run \u2014 doable for intermediates but has steep pitches. The steep sections are wide. Take your time. Snowplow if needed. Group stays together."
+      },
+      {
+        level: "warning",
+        title: "Natasha Safety \u2014 Return (Pistes 62/63/64)",
+        text: "Below Trockener Steg, the reds back to Furi are challenging. Option: ride the gondola down instead. No shame \u2014 tired legs + steep reds = risk."
+      }
+    ]
+  },
+
+  "longest-run": {
+    id: "longest-run",
+    name: "Longest Run in the World",
+    date: "2026-02-08",
+    color: "#FF3366",
+    glowColor: "rgba(255, 51, 102, 0.4)",
+    icon: "\u{1F3D4}\uFE0F",
+    totalTime: "~2-2.5 hours (skiing only)",
+    totalDistance: "~22km | 2,353m vertical drop",
+    steps: [
+      {
+        num: 1,
+        title: "Firefly Hotel \u2192 Klein Matterhorn",
+        from: "Firefly Hotel",
+        to: "Klein Matterhorn",
+        type: "lift",
+        difficulty: null,
+        piste: null,
+        time: "~40 min",
+        elevFrom: 1640, elevTo: 3883,
+        lat: 46.0200, lng: 7.7480,
+        latEnd: 45.9384, lngEnd: 7.7299,
+        note: "Same lift sequence: Matterhorn Express \u2192 Furi \u2192 Schwarzsee \u2192 Trockener Steg \u2192 Glacier Ride."
+      },
+      {
+        num: 2,
+        title: "Klein Matterhorn \u2192 Theodul Glacier",
+        from: "Klein Matterhorn",
+        to: "Theodul Glacier",
+        type: "ski",
+        difficulty: "blue",
+        piste: "71/75",
+        time: "10 min",
+        elevFrom: 3883, elevTo: 3550,
+        lat: 45.9384, lng: 7.7299,
+        latEnd: 45.9370, lngEnd: 7.7200,
+        note: "Glacier warm-up. Same as green route start."
+      },
+      {
+        num: 3,
+        title: "Theodul Glacier \u2192 Testa Grigia",
+        from: "Theodul Glacier",
+        to: "Testa Grigia",
+        type: "ski",
+        difficulty: "blue-red",
+        piste: "83/84",
+        time: "10 min",
+        elevFrom: 3550, elevTo: 3480,
+        lat: 45.9370, lng: 7.7200,
+        latEnd: 45.9350, lngEnd: 7.7074,
+        note: "Cross into Italy at the border."
+      },
+      {
+        num: 4,
+        title: "Testa Grigia \u2192 Cervinia (Full Ventina)",
+        from: "Testa Grigia",
+        to: "Cervinia",
+        type: "ski",
+        difficulty: "red",
+        piste: "7 (Ventina)",
+        time: "45-60 min",
+        elevFrom: 3480, elevTo: 2050,
+        lat: 45.9350, lng: 7.7074,
+        latEnd: 45.9356, lngEnd: 7.6304,
+        note: "Full 11km Ventina descent \u2014 the crown jewel. Non-stop to Cervinia.",
+        natashaWarning: "11km RED run. Steep sections are wide. Take breaks as needed."
+      },
+      {
+        num: 5,
+        title: "Short lift at Cervinia",
+        from: "Cervinia",
+        to: "Upper Valtournenche",
+        type: "lift",
+        difficulty: null,
+        piste: null,
+        time: "10 min",
+        elevFrom: 2050, elevTo: 2200,
+        lat: 45.9356, lng: 7.6304,
+        latEnd: 45.9200, lngEnd: 7.6250,
+        note: "Short connector lift to access the Valtournenche run."
+      },
+      {
+        num: 6,
+        title: "Upper Valtournenche \u2192 Valtournenche",
+        from: "Upper Valtournenche",
+        to: "Valtournenche Village",
+        type: "ski",
+        difficulty: "red",
+        piste: "1 (Reine Blanche)",
+        time: "25-30 min",
+        elevFrom: 2200, elevTo: 1524,
+        lat: 45.9200, lng: 7.6250,
+        latEnd: 45.8800, lngEnd: 7.6210,
+        note: "Final 6km of the longest run! Reine Blanche piste. Ends in Valtournenche village."
+      },
+      {
+        num: 7,
+        title: "\u26A0\uFE0F Return: Lift back to Cervinia",
+        from: "Valtournenche",
+        to: "Cervinia",
+        type: "lift",
+        difficulty: null,
+        piste: null,
+        time: "15 min",
+        elevFrom: 1524, elevTo: 2050,
+        lat: 45.8800, lng: 7.6210,
+        latEnd: 45.9356, lngEnd: 7.6304,
+        note: "MUST take lift back to Cervinia to begin Switzerland return. Budget extra 30-45 min."
+      },
+      {
+        num: 8,
+        title: "Return: Cervinia \u2192 Plateau Rosa \u2192 Zermatt",
+        from: "Cervinia",
+        to: "Zermatt",
+        type: "lift",
+        difficulty: null,
+        piste: null,
+        time: "~90 min",
+        elevFrom: 2050, elevTo: 1640,
+        lat: 45.9356, lng: 7.6304,
+        latEnd: 46.0200, lngEnd: 7.7480,
+        note: "Same return as green route: Cervinia \u2192 Plan Maison \u2192 Cime Bianche \u2192 Plateau Rosa \u2192 ski to Zermatt. MUST begin by 2:00 PM!"
+      }
+    ],
+    warnings: [
+      {
+        level: "critical",
+        title: "Return Time Budget",
+        text: "If you ski to Valtournenche, return requires: lift to Cervinia (15 min) + 3 lifts to Plateau Rosa (~30 min) + ski to Zermatt (~45 min). Must leave Valtournenche by 1:15 PM at latest."
+      },
+      {
+        level: "critical",
+        title: "Last Lift Deadline",
+        text: "Same deadline: Begin return from Cervinia by 2:00 PM. From Valtournenche, add 15 min for connector lift."
+      },
+      {
+        level: "warning",
+        title: "Option A vs B Decision",
+        text: "If you do the Gran Sometta lunch AND the longest run, timing is very tight. Pick one focus for the day or do the longest run first thing and lunch in Cervinia on return."
+      }
+    ]
+  }
+};
+
+// ── App State ──────────────────────────────────────────────
+var activeRouteId = 'gran-sometta-lunch';
+var map, routeLayers = {}, markerLayers = {};
+var gpsWatchId = null, gpsMarker = null, gpsBreadcrumb = [];
+var gpsLine = null;
+var playbackInterval = null, playbackIndex = 0, isPlaying = false;
+var playbackMarker = null;
+
+// ── Initialize Map ─────────────────────────────────────────
+function initMap() {
+  map = L.map('map', {
+    center: [45.97, 7.70],
+    zoom: 12,
+    zoomControl: true,
+    attributionControl: true
+  });
+
+  // Tile layers
+  var osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '\u00A9 OpenStreetMap contributors',
+    maxZoom: 18
+  });
+
+  var satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    attribution: '\u00A9 Esri',
+    maxZoom: 18
+  });
+
+  var openTopo = L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+    attribution: '\u00A9 OpenTopoMap',
+    maxZoom: 17
+  });
+
+  // OpenSnowMap piste overlay
+  var pisteOverlay = L.tileLayer('https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png', {
+    attribution: '\u00A9 OpenSnowMap',
+    maxZoom: 18,
+    opacity: 0.7
+  });
+
+  // Default: satellite + piste overlay
+  satellite.addTo(map);
+  pisteOverlay.addTo(map);
+
+  L.control.layers({
+    'Satellite': satellite,
+    'Street Map': osm,
+    'Terrain': openTopo
+  }, {
+    'Ski Pistes': pisteOverlay
+  }).addTo(map);
+
+  // Render the default route
+  renderRoute(activeRouteId);
+  showWarningsOnLoad();
+}
+
+// ── Render Route on Map ────────────────────────────────────
+function renderRoute(routeId) {
+  var route = ROUTES[routeId];
+  if (!route) return;
+
+  // Clear existing layers
+  if (routeLayers[routeId]) map.removeLayer(routeLayers[routeId]);
+  if (markerLayers[routeId]) map.removeLayer(markerLayers[routeId]);
+
+  var lineCoords = [];
+  var markerGroup = L.layerGroup();
+
+  route.steps.forEach(function(step) {
+    lineCoords.push([step.lat, step.lng]);
+    if (step.latEnd !== undefined && step.lngEnd !== undefined) {
+      lineCoords.push([step.latEnd, step.lngEnd]);
+    }
+
+    // Create waypoint marker
+    var bgColor = getStepColor(step);
+    var markerIcon = L.divIcon({
+      className: '',
+      html: '<div class="waypoint-marker" style="background:' + bgColor + '">' + step.num + '</div>',
+      iconSize: [28, 28],
+      iconAnchor: [14, 14]
+    });
+
+    var marker = L.marker([step.lat, step.lng], { icon: markerIcon });
+
+    // Build popup safely using DOM
+    var popupEl = document.createElement('div');
+
+    var titleEl = document.createElement('strong');
+    titleEl.textContent = step.title;
+    popupEl.appendChild(titleEl);
+    popupEl.appendChild(document.createElement('br'));
+
+    if (step.piste) {
+      var pisteText = document.createTextNode('Piste: ' + step.piste);
+      popupEl.appendChild(pisteText);
+      popupEl.appendChild(document.createElement('br'));
+    }
+    if (step.difficulty) {
+      var diffText = document.createTextNode('Difficulty: ' + formatDifficulty(step.difficulty));
+      popupEl.appendChild(diffText);
+      popupEl.appendChild(document.createElement('br'));
+    }
+
+    var timeText = document.createTextNode('Time: ' + step.time);
+    popupEl.appendChild(timeText);
+    popupEl.appendChild(document.createElement('br'));
+
+    var elevText = document.createTextNode('Elev: ' + step.elevFrom + 'm \u2192 ' + step.elevTo + 'm');
+    popupEl.appendChild(elevText);
+    popupEl.appendChild(document.createElement('br'));
+
+    if (step.note) {
+      var noteEl = document.createElement('em');
+      noteEl.textContent = step.note;
+      popupEl.appendChild(noteEl);
+    }
+
+    if (step.natashaWarning) {
+      popupEl.appendChild(document.createElement('br'));
+      var natashaEl = document.createElement('span');
+      natashaEl.style.cssText = 'color:#c084fc;font-weight:600';
+      natashaEl.textContent = '\u{1F469} Natasha: ' + step.natashaWarning;
+      popupEl.appendChild(natashaEl);
+    }
+
+    marker.bindPopup(popupEl, { maxWidth: 260 });
+    markerGroup.addLayer(marker);
+  });
+
+  // Final endpoint marker
+  var lastStep = route.steps[route.steps.length - 1];
+  if (lastStep.latEnd !== undefined && lastStep.lngEnd !== undefined) {
+    var endIcon = L.divIcon({
+      className: '',
+      html: '<div class="waypoint-marker" style="background:#10b981">\u{1F3C1}</div>',
+      iconSize: [28, 28],
+      iconAnchor: [14, 14]
+    });
+    var endMarker = L.marker([lastStep.latEnd, lastStep.lngEnd], { icon: endIcon });
+    var endPopup = document.createElement('strong');
+    endPopup.textContent = 'End: ' + lastStep.to;
+    endMarker.bindPopup(endPopup);
+    markerGroup.addLayer(endMarker);
+  }
+
+  // Glow line
+  var glowLine = L.polyline(lineCoords, {
+    color: route.glowColor,
+    weight: 12,
+    opacity: 0.5,
+    lineCap: 'round',
+    lineJoin: 'round'
+  });
+
+  // Main line
+  var mainLine = L.polyline(lineCoords, {
+    color: route.color,
+    weight: 5,
+    opacity: 0.9,
+    lineCap: 'round',
+    lineJoin: 'round'
+  });
+
+  var lineGroup = L.layerGroup([glowLine, mainLine]);
+  lineGroup.addTo(map);
+  markerGroup.addTo(map);
+
+  routeLayers[routeId] = lineGroup;
+  markerLayers[routeId] = markerGroup;
+
+  map.fitBounds(L.polyline(lineCoords).getBounds().pad(0.1));
+
+  renderStepPanel(routeId);
+  renderElevationProfile(routeId);
+}
+
+// ── Hide Route ─────────────────────────────────────────────
+function hideRoute(routeId) {
+  if (routeLayers[routeId]) {
+    map.removeLayer(routeLayers[routeId]);
+    delete routeLayers[routeId];
+  }
+  if (markerLayers[routeId]) {
+    map.removeLayer(markerLayers[routeId]);
+    delete markerLayers[routeId];
+  }
+}
+
+// ── Select Route ───────────────────────────────────────────
+function selectRoute(routeId) {
+  Object.keys(ROUTES).forEach(function(id) { hideRoute(id); });
+
+  document.querySelectorAll('.route-tab').forEach(function(t) {
+    t.className = 'route-tab';
+  });
+
+  activeRouteId = routeId;
+
+  if (routeId === 'gran-sometta-lunch') {
+    document.getElementById('tab-gran-sometta').classList.add('active-green');
+  } else {
+    document.getElementById('tab-longest-run').classList.add('active-red');
+  }
+
+  renderRoute(routeId);
+  stopPlayback();
+}
+
+// ── Step Panel ─────────────────────────────────────────────
+function renderStepPanel(routeId) {
+  var route = ROUTES[routeId];
+  var container = document.getElementById('step-list');
+  var titleEl = document.getElementById('panel-title');
+
+  titleEl.textContent = route.icon + ' ' + route.name;
+  titleEl.style.color = route.color;
+
+  // Clear existing content
+  while (container.firstChild) container.removeChild(container.firstChild);
+
+  // Summary line
+  var summary = document.createElement('div');
+  summary.style.cssText = 'padding:4px 4px 8px;font-size:11px;color:var(--text-muted)';
+  summary.textContent = route.totalDistance + ' \u2022 ' + route.totalTime + ' \u2022 ' + route.date;
+  container.appendChild(summary);
+
+  route.steps.forEach(function(step) {
+    var item = document.createElement('div');
+    item.className = 'step-item';
+    item.onclick = function() { flyToStep(step.lat, step.lng); };
+
+    var numEl = document.createElement('div');
+    numEl.className = 'step-num';
+    numEl.style.background = getStepColor(step);
+    numEl.textContent = step.num;
+    item.appendChild(numEl);
+
+    var body = document.createElement('div');
+    body.className = 'step-body';
+
+    var title = document.createElement('div');
+    title.className = 'step-title';
+    title.textContent = step.title;
+    body.appendChild(title);
+
+    var meta = document.createElement('div');
+    meta.className = 'step-meta';
+
+    // Add badges
+    var badges = getStepBadges(step);
+    badges.forEach(function(b) { meta.appendChild(b); });
+
+    var timeSpan = document.createElement('span');
+    timeSpan.textContent = '\u23F1 ' + step.time;
+    meta.appendChild(timeSpan);
+
+    var elevSpan = document.createElement('span');
+    elevSpan.textContent = '\u2195 ' + step.elevFrom + '\u2192' + step.elevTo + 'm';
+    meta.appendChild(elevSpan);
+
+    body.appendChild(meta);
+
+    if (step.natashaWarning) {
+      var warn = document.createElement('div');
+      warn.className = 'step-warning';
+      warn.textContent = '\u{1F469} ' + step.natashaWarning;
+      body.appendChild(warn);
+    }
+
+    item.appendChild(body);
+    container.appendChild(item);
+  });
+}
+
+function toggleStepPanel() {
+  var panel = document.getElementById('step-panel');
+  var btn = document.getElementById('btn-steps');
+  panel.classList.toggle('open');
+  btn.classList.toggle('active');
+}
+
+function flyToStep(lat, lng) {
+  map.flyTo([lat, lng], 15, { duration: 1 });
+}
+
+// ── Step Helpers ───────────────────────────────────────────
+function getStepColor(step) {
+  switch (step.type) {
+    case 'walk': return '#94a3b8';
+    case 'lift': return '#fbbf24';
+    case 'lunch': return '#fb923c';
+    case 'ski':
+      if (step.difficulty === 'blue') return '#3b82f6';
+      if (step.difficulty === 'red') return '#ef4444';
+      if (step.difficulty === 'black') return '#1e1e1e';
+      if (step.difficulty === 'blue-red') return '#8b5cf6';
+      return '#3b82f6';
+    default: return '#64748b';
+  }
+}
+
+function getStepBadges(step) {
+  var badges = [];
+  function makeBadge(cls, text) {
+    var el = document.createElement('span');
+    el.className = 'badge ' + cls;
+    el.textContent = text;
+    return el;
+  }
+  switch (step.type) {
+    case 'walk': badges.push(makeBadge('badge-walk', 'WALK')); break;
+    case 'lift': badges.push(makeBadge('badge-lift', 'LIFT')); break;
+    case 'lunch': badges.push(makeBadge('badge-lunch', 'LUNCH')); break;
+    case 'ski':
+      if (step.difficulty === 'blue') badges.push(makeBadge('badge-blue', 'BLUE'));
+      else if (step.difficulty === 'red') badges.push(makeBadge('badge-red', 'RED'));
+      else if (step.difficulty === 'black') badges.push(makeBadge('badge-black', 'BLACK'));
+      else if (step.difficulty === 'blue-red') {
+        badges.push(makeBadge('badge-blue', 'BLUE'));
+        badges.push(makeBadge('badge-red', 'RED'));
+      }
+      break;
+  }
+  return badges;
+}
+
+function formatDifficulty(d) {
+  var labels = {
+    'blue': '\u{1F535} BLUE',
+    'red': '\u{1F534} RED',
+    'black': '\u26AB BLACK',
+    'blue-red': '\u{1F535}\u{1F534} BLUE-RED'
+  };
+  return labels[d] || d;
+}
+
+// ── Elevation Profile ──────────────────────────────────────
+function renderElevationProfile(routeId) {
+  var route = ROUTES[routeId];
+  var canvas = document.getElementById('elevation-canvas');
+  var ctx = canvas.getContext('2d');
+  var bar = document.getElementById('elevation-bar');
+
+  bar.classList.add('visible');
+
+  var elevPoints = [];
+  route.steps.forEach(function(step) {
+    elevPoints.push(step.elevFrom);
+    if (step.elevTo !== step.elevFrom) elevPoints.push(step.elevTo);
+  });
+
+  var minElev = Math.min.apply(null, elevPoints);
+  var maxElev = Math.max.apply(null, elevPoints);
+  var range = maxElev - minElev || 1;
+
+  var w = canvas.width;
+  var h = canvas.height;
+  var padding = 4;
+
+  ctx.clearRect(0, 0, w, h);
+
+  // Gradient fill
+  var grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, route.color + '44');
+  grad.addColorStop(1, 'transparent');
+
+  ctx.beginPath();
+  ctx.moveTo(padding, h - padding);
+
+  elevPoints.forEach(function(elev, i) {
+    var x = padding + (i / (elevPoints.length - 1)) * (w - 2 * padding);
+    var y = h - padding - ((elev - minElev) / range) * (h - 2 * padding);
+    ctx.lineTo(x, y);
+  });
+
+  ctx.lineTo(w - padding, h - padding);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Line
+  ctx.beginPath();
+  elevPoints.forEach(function(elev, i) {
+    var x = padding + (i / (elevPoints.length - 1)) * (w - 2 * padding);
+    var y = h - padding - ((elev - minElev) / range) * (h - 2 * padding);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = route.color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Labels
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '9px system-ui';
+  ctx.fillText(maxElev + 'm', 2, 12);
+  ctx.fillText(minElev + 'm', 2, h - 2);
+}
+
+// ── Last Lift Timer ────────────────────────────────────────
+function updateTimer() {
+  var now = new Date();
+  var targetDate = new Date('2026-02-08T14:00:00+01:00');
+  var diff = targetDate - now;
+  var timerEl = document.getElementById('timer-display');
+  var timerBox = document.getElementById('lift-timer');
+
+  if (diff <= 0) {
+    timerEl.textContent = 'PASSED!';
+    timerBox.classList.add('urgent');
+    return;
+  }
+
+  var hours = Math.floor(diff / 3600000);
+  var mins = Math.floor((diff % 3600000) / 60000);
+  var secs = Math.floor((diff % 60000) / 1000);
+
+  timerEl.textContent =
+    String(hours).padStart(2, '0') + ':' +
+    String(mins).padStart(2, '0') + ':' +
+    String(secs).padStart(2, '0');
+
+  if (hours < 2) {
+    timerBox.classList.add('urgent');
+  } else {
+    timerBox.classList.remove('urgent');
+  }
+}
+
+// ── GPS Tracking ───────────────────────────────────────────
+function toggleGPS() {
+  var btn = document.getElementById('btn-gps');
+  var info = document.getElementById('gps-info');
+
+  if (gpsWatchId !== null) {
+    navigator.geolocation.clearWatch(gpsWatchId);
+    gpsWatchId = null;
+    btn.classList.remove('active');
+    info.classList.remove('visible');
+    if (gpsMarker) map.removeLayer(gpsMarker);
+    if (gpsLine) map.removeLayer(gpsLine);
+    gpsMarker = null;
+    gpsLine = null;
+    gpsBreadcrumb = [];
+    return;
+  }
+
+  if (!navigator.geolocation) {
+    alert('GPS not available on this device');
+    return;
+  }
+
+  btn.classList.add('active');
+  info.classList.add('visible');
+
+  gpsWatchId = navigator.geolocation.watchPosition(
+    function(pos) {
+      var lat = pos.coords.latitude;
+      var lng = pos.coords.longitude;
+      var alt = pos.coords.altitude;
+      var spd = pos.coords.speed;
+
+      document.getElementById('gps-altitude').textContent = alt ? (Math.round(alt) + 'm') : '-- m';
+      document.getElementById('gps-speed').textContent = spd ? (Math.round(spd * 3.6) + ' km/h') : '-- km/h';
+
+      var latlng = [lat, lng];
+      if (!gpsMarker) {
+        var gpsIcon = L.divIcon({
+          className: '',
+          html: '<div class="gps-marker"></div>',
+          iconSize: [18, 18],
+          iconAnchor: [9, 9]
+        });
+        gpsMarker = L.marker(latlng, { icon: gpsIcon, zIndexOffset: 1000 }).addTo(map);
+      } else {
+        gpsMarker.setLatLng(latlng);
+      }
+
+      gpsBreadcrumb.push(latlng);
+      if (gpsLine) map.removeLayer(gpsLine);
+      if (gpsBreadcrumb.length > 1) {
+        gpsLine = L.polyline(gpsBreadcrumb, {
+          color: '#38bdf8',
+          weight: 3,
+          opacity: 0.7,
+          dashArray: '6,8'
+        }).addTo(map);
+      }
+    },
+    function(err) {
+      console.warn('GPS error:', err.message);
+      document.getElementById('gps-altitude').textContent = 'Error';
+    },
+    {
+      enableHighAccuracy: true,
+      maximumAge: 5000,
+      timeout: 15000
+    }
+  );
+}
+
+// ── Route Preview Playback ─────────────────────────────────
+function togglePlayback() {
+  var controls = document.getElementById('playback-controls');
+  var btn = document.getElementById('btn-play');
+
+  if (controls.classList.contains('visible')) {
+    stopPlayback();
+    controls.classList.remove('visible');
+    btn.classList.remove('active');
+    return;
+  }
+
+  controls.classList.add('visible');
+  btn.classList.add('active');
+  playbackIndex = 0;
+  isPlaying = true;
+  startPlayback();
+}
+
+function startPlayback() {
+  var route = ROUTES[activeRouteId];
+  if (!route) return;
+
+  isPlaying = true;
+  document.getElementById('playback-toggle').textContent = '\u23F8';
+
+  var step = route.steps[0];
+  var skierIcon = L.divIcon({
+    className: '',
+    html: '<div style="font-size:24px;text-shadow:0 2px 4px rgba(0,0,0,0.5)">\u26F7\uFE0F</div>',
+    iconSize: [28, 28],
+    iconAnchor: [14, 14]
+  });
+
+  if (playbackMarker) map.removeLayer(playbackMarker);
+  playbackMarker = L.marker([step.lat, step.lng], { icon: skierIcon, zIndexOffset: 2000 }).addTo(map);
+
+  updatePlaybackLabel();
+
+  playbackInterval = setInterval(function() {
+    if (!isPlaying) return;
+    playbackStep(1);
+  }, 2500);
+}
+
+function stopPlayback() {
+  isPlaying = false;
+  if (playbackInterval) {
+    clearInterval(playbackInterval);
+    playbackInterval = null;
+  }
+  if (playbackMarker) {
+    map.removeLayer(playbackMarker);
+    playbackMarker = null;
+  }
+}
+
+function togglePlayPause() {
+  if (isPlaying) {
+    isPlaying = false;
+    document.getElementById('playback-toggle').textContent = '\u25B6\uFE0F';
+  } else {
+    isPlaying = true;
+    document.getElementById('playback-toggle').textContent = '\u23F8';
+  }
+}
+
+function playbackStep(dir) {
+  var route = ROUTES[activeRouteId];
+  if (!route) return;
+
+  playbackIndex += dir;
+  if (playbackIndex >= route.steps.length) playbackIndex = 0;
+  if (playbackIndex < 0) playbackIndex = route.steps.length - 1;
+
+  var step = route.steps[playbackIndex];
+  if (playbackMarker) playbackMarker.setLatLng([step.lat, step.lng]);
+
+  map.flyTo([step.lat, step.lng], 14, { duration: 1.5 });
+  updatePlaybackLabel();
+}
+
+function updatePlaybackLabel() {
+  var route = ROUTES[activeRouteId];
+  document.getElementById('playback-label').textContent =
+    'Step ' + (playbackIndex + 1) + ' / ' + route.steps.length;
+}
+
+// ── Warnings ───────────────────────────────────────────────
+function showWarnings() {
+  var route = ROUTES[activeRouteId];
+  var container = document.getElementById('warnings-content');
+
+  // Clear existing
+  while (container.firstChild) container.removeChild(container.firstChild);
+
+  route.warnings.forEach(function(w) {
+    var item = document.createElement('div');
+    item.className = 'warning-item';
+
+    var title = document.createElement('div');
+    title.className = 'warn-title';
+    title.textContent = w.title;
+    item.appendChild(title);
+
+    var text = document.createElement('div');
+    text.textContent = w.text;
+    text.style.marginTop = '4px';
+    item.appendChild(text);
+
+    container.appendChild(item);
+  });
+
+  document.getElementById('warnings-overlay').classList.add('visible');
+}
+
+function dismissWarnings() {
+  document.getElementById('warnings-overlay').classList.remove('visible');
+}
+
+function showWarningsOnLoad() {
+  setTimeout(function() { showWarnings(); }, 800);
+}
+
+// ── Initialize ─────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', function() {
+  initMap();
+  updateTimer();
+  setInterval(updateTimer, 1000);
+});
+</script>
+</body>
+</html>
